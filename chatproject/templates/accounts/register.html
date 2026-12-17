@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Register | PulseChat{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center py-3">
+  <div class="col-md-5 col-lg-4">
+    <div class="card auth-card">
+      <div class="card-body p-4 p-sm-5">
+        <div class="text-center mb-4">
+          <span class="brand-badge mb-2" style="width: 44px; height: 44px; font-size: 1.2rem;">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+              <circle cx="8.5" cy="7" r="4"></circle>
+              <line x1="20" y1="8" x2="20" y2="14"></line>
+              <line x1="23" y1="11" x2="17" y2="11"></line>
+            </svg>
+          </span>
+          <h4 class="fw-bold mb-1">Create account</h4>
+          <p class="text-muted small mb-0">Start chatting in seconds—no email required</p>
+        </div>
+        <form method="post" novalidate>
+          {% csrf_token %}
+          {% if form.non_field_errors %}
+            <div class="alert alert-danger py-2 small">{{ form.non_field_errors }}</div>
+          {% endif %}
+          {% for field in form %}
+            <div class="mb-3">
+              <label for="{{ field.id_for_label }}" class="form-label small fw-semibold text-secondary">{{ field.label }}</label>
+              {{ field }}
+              {% if field.help_text %}
+                <div class="form-text small">{{ field.help_text }}</div>
+              {% endif %}
+              {% if field.errors %}
+                <div class="text-danger small mt-1">{{ field.errors|striptags }}</div>
+              {% endif %}
+            </div>
+          {% endfor %}
+          <button type="submit" class="btn btn-accent w-100 py-2 fw-semibold rounded-3 mt-1">Create Account</button>
+        </form>
+        <p class="text-muted small mt-4 mb-0 text-center">
+          Already registered? <a href="{% url 'accounts:login' %}" class="fw-semibold text-decoration-none">Sign in</a>
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

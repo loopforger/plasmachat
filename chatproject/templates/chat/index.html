@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Chat Workspace | PulseChat{% endblock %}
+{% block main_container_class %}container-fluid px-3 px-lg-4 py-3{% endblock %}
+
+{% block extra_head %}
+  <link rel="stylesheet" href="{% static 'chat/chat.css' %}">
+{% endblock %}
+
+{% block content %}
+<div
+  id="chat-app"
+  class="row g-3 chat-shell"
+  data-user-id="{{ current_user_id }}"
+  data-username="{{ current_username }}"
+  data-full-name="{{ current_full_name }}"
+>
+  <!-- Left Sidebar: Status, Public Rooms, Friends, Direct Messages -->
+  <div id="sidebar-panel" class="col-md-4 col-lg-3 d-flex flex-column gap-2 chat-sidebar">
+    <div class="card sidebar-card">
+      <div class="card-body py-2 px-3 d-flex justify-content-between align-items-center">
+        <div class="d-flex align-items-center gap-2 text-truncate">
+          <span class="avatar-circle" style="background-color: #4f46e5;">{{ current_full_name|slice:":1"|upper }}</span>
+          <div class="text-truncate">
+            <div class="small fw-bold text-truncate">{{ current_full_name }}</div>
+            <div class="text-muted" style="font-size: 0.72rem;">@{{ current_username }}</div>
+          </div>
+        </div>
+        <span id="ws-status-badge" class="badge rounded-pill bg-secondary">Connecting...</span>
+      </div>
+    </div>
+
+    <div class="card sidebar-card">
+      <div class="card-header bg-transparent border-0 pt-2 pb-1 px-3 d-flex justify-content-between align-items-center">
+        <span class="section-label">Public Rooms</span>
+      </div>
+      <div class="card-body px-3 pt-1 pb-2">
+        <form id="create-room-form" class="input-group input-group-sm mb-2">
+          <input
+            type="text"
+            id="new-room-name"
+            class="form-control rounded-start-pill ps-3"
+            placeholder="New room name..."
+            minlength="2"
+            maxlength="100"
+            required
+          >
+          <button class="btn btn-accent rounded-end-pill px-3" type="submit" title="Create public room">+</button>
+        </form>
+        <div id="public-room-list" class="d-flex flex-column gap-1 sidebar-list"></div>
+      </div>
+    </div>
+
+    <div class="card sidebar-card">
+      <div class="card-header bg-transparent border-0 pt-2 pb-1 px-3 d-flex justify-content-between align-items-center">
+        <span class="section-label">Friends</span>
+        <span id="friends-count-badge" class="badge rounded-pill bg-light text-secondary border">0</span>
+      </div>
+      <div class="card-body px-3 pt-1 pb-2">
+        <form id="add-friend-form" class="input-group input-group-sm mb-1">
+          <input
+            type="text"
+            id="friend-username-input"
+            class="form-control rounded-start-pill ps-3"
+            placeholder="Add friend @username..."
+            maxlength="150"
+            required
+          >
+          <button class="btn btn-outline-primary rounded-end-pill px-3" type="submit">Add</button>
+        </form>
+        <div id="friend-feedback" class="small mb-2 d-none"></div>
+        <div id="friend-list" class="d-flex flex-column gap-1 sidebar-list"></div>
+      </div>
+    </div>
+
+    <div class="card sidebar-card flex-grow-1">
+      <div class="card-header bg-transparent border-0 pt-2 pb-1 px-3">
+        <span class="section-label">Direct Messages</span>
+      </div>
+      <div class="card-body px-3 pt-1 pb-2 d-flex flex-column">
+        <div id="private-room-list" class="d-flex flex-column gap-1 sidebar-list flex-grow-1"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Chat Area -->
+  <div class="col-md-8 col-lg-9 d-flex flex-column">
+    <div class="card chat-card flex-grow-1 d-flex flex-column overflow-hidden">
+      <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 px-3 chat-header">
+        <div class="d-flex align-items-center gap-2">
+          <button
+            id="toggle-sidebar-btn"
+            type="button"
+            class="btn btn-outline-secondary btn-sm d-md-none rounded-pill"
+            title="Toggle rooms"
+          >
+            Rooms
+          </button>
+          <div id="active-room-icon" class="room-header-icon d-none d-sm-inline-flex">#</div>
+          <div>
+            <h6 id="active-room-title" class="mb-0 fw-bold">Select a room to start chatting</h6>
+            <small id="active-room-subtitle" class="text-muted"></small>
+          </div>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <form id="search-form" class="input-group input-group-sm search-box">
+            <input
+              type="search"
+              id="search-input"
+              class="form-control rounded-start-pill ps-3"
+              placeholder="Search messages..."
+              minlength="2"
+              maxlength="100"
+              disabled
+            >
+            <button id="search-btn" class="btn btn-outline-secondary rounded-end-pill px-3" type="submit" disabled aria-label="Search">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+            </button>
+          </form>
+          <span id="online-members-pill" class="badge rounded-pill bg-success-subtle text-success-emphasis border border-success-subtle d-none"></span>
+          <button id="leave-room-btn" class="btn btn-outline-danger btn-sm rounded-pill px-3 d-none" type="button">
+            Leave
+          </button>
+        </div>
+      </div>
+
+      <div id="search-results-panel" class="border-bottom bg-light px-3 py-2 d-none search-results-panel">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <strong class="small text-secondary" id="search-results-title">Search Results</strong>
+          <button id="clear-search-btn" type="button" class="btn-close btn-close-sm" aria-label="Close"></button>
+        </div>
+        <div id="search-results-list" class="small d-flex flex-column gap-1"></div>
+      </div>
+
+      <div id="history-loader" class="text-center py-2 small text-muted bg-white border-bottom d-none">
+        <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+        Loading older messages...
+      </div>
+
+      <div id="message-list" class="card-body overflow-auto flex-grow-1 message-list p-3 p-md-4">
+        <div class="empty-chat-state text-center m-auto">
+          <div class="empty-chat-icon mx-auto mb-3">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
+            </svg>
+          </div>
+          <h6 class="fw-semibold mb-1">Your workspace is ready</h6>
+          <p class="text-muted small mb-0">Add a friend by username, join a public room, or open a direct message.</p>
+        </div>
+      </div>
+
+      <div id="typing-indicator" class="px-3 py-1 small text-muted fst-italic typing-bar d-flex align-items-center"></div>
+
+      <div class="card-footer bg-white border-top px-3 py-2">
+        <div id="pending-file-chip" class="mb-2 d-none">
+          <span class="badge rounded-pill bg-primary-subtle text-dark border px-3 py-2">
+            Attached: <span id="pending-file-name" class="fw-semibold"></span>
+            <button type="button" id="clear-file-btn" class="btn-close btn-close-sm ms-2" aria-label="Remove"></button>
+          </span>
+        </div>
+        <form id="message-form" class="d-flex gap-2 align-items-center">
+          <input
+            type="file"
+            id="file-input"
+            class="d-none"
+            accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,.csv,.zip"
+          >
+          <button
+            type="button"
+            id="attach-btn"
+            class="btn btn-light border rounded-circle composer-icon-btn"
+            title="Attach image or file (max 5 MB)"
+            aria-label="Attach file"
+            disabled
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
+            </svg>
+          </button>
+          <input
+            type="text"
+            id="message-input"
+            class="form-control rounded-pill px-3 composer-input"
+            placeholder="Write a message..."
+            maxlength="4000"
+            disabled
+          >
+          <button
+            id="send-btn"
+            class="btn btn-accent rounded-pill px-3 d-inline-flex align-items-center gap-1"
+            type="submit"
+            disabled
+          >
+            <span>Send</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="22" y1="2" x2="11" y2="13"></line>
+              <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+            </svg>
+          </button>
+        </form>
+        <div id="chat-error-alert" class="text-danger small mt-1 d-none"></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+  <script src="{% static 'chat/chat.js' %}"></script>
+{% endblock %}
